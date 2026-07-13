@@ -77,7 +77,8 @@ defmodule Bonfire.Ecto.Acts.Delete do
 
         epic =
           Enum.reduce(delete_associations, epic, fn assoc, epic ->
-            case repo.maybe_preload(object, assoc)
+            # generic delete: not every deletable type has every candidate assoc — pruned per schema
+            case repo.maybe_preload(object, assoc, prune: true)
                  |> Map.get(assoc) do
               loaded when is_map(loaded) or (is_list(loaded) and loaded != []) ->
                 maybe_debug(epic, act, loaded, "adding association to delete")
