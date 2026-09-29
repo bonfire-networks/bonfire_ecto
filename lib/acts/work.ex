@@ -41,6 +41,11 @@ defmodule Bonfire.Ecto.Acts.Work do
   def add(epic, key), do: Epic.update(epic, __MODULE__, [], &[key | &1])
 
   @doc """
+  Like `add/2`, but the changeset is processed after everything queued so far rather than before it, for a row that points at one queued earlier (an edge on the post being inserted), whose foreign key needs that row to exist first.
+  """
+  def add_after(epic, key), do: Epic.update(epic, __MODULE__, [], &(&1 ++ [key]))
+
+  @doc """
   Runs the queued work within a transaction if no errors are detected in the epic.
 
   This function retrieves the list of keys scheduled for processing, validates them,
