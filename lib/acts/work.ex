@@ -7,8 +7,6 @@ defmodule Bonfire.Ecto.Acts.Work do
 
   Only runs if there are no epic or changesets errors.
   """
-  require Logger
-  import Bonfire.Common.Utils
   use Bonfire.Common.E
   alias Bonfire.Common.Enums
   # alias Bonfire.Epics.Act
@@ -152,7 +150,7 @@ defmodule Bonfire.Ecto.Acts.Work do
           "Did not detect a changeset with a valid action, assume object deletion"
         )
 
-        with {:ok, num} <-
+        with {:ok, _num} <-
                Bonfire.Ecto.Acts.Delete.maybe_delete(changeset, repo) |> debug("deleted") do
           # TODO: assign the number to epic in case needed?
           :ok
