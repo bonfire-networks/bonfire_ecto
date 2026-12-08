@@ -105,7 +105,9 @@ defmodule Bonfire.Ecto.Acts.WorkTest do
     test "that matches no row adds an error and rolls back the insert queued before it" do
       span = insert_span!()
       inserted = insert_changeset()
-      query = Ecto.Query.from(t in TimeSpan, where: t.id == ^span.id and t.timezone == "Nowhere/Land")
+
+      query =
+        Ecto.Query.from(t in TimeSpan, where: t.id == ^span.id and t.timezone == "Nowhere/Land")
 
       epic =
         run_epic(

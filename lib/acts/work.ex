@@ -116,7 +116,7 @@ defmodule Bonfire.Ecto.Acts.Work do
     # `update_all` only returns rows for a query that selects them (its `returning` option does not do it)
     query = if query.select, do: query, else: Ecto.Query.select(query, [row], row)
 
-    case repo.update_all(query, [set: set]) do
+    case repo.update_all(query, set: set) do
       {^expected_count, rows} ->
         epic
         |> Epic.assign(key, rows)
@@ -208,13 +208,13 @@ defmodule Bonfire.Ecto.Acts.Work do
         Epic.add_error(epic, act, {:unsupported_work, key, other})
 
       {_, changeset}, epic ->
-      if is_map(changeset) and Map.has_key?(changeset, :valid) and
-           !changeset.valid? do
-        maybe_debug(epic, act, changeset, "Adding changeset to epic errors")
-        Epic.add_error(epic, act, changeset)
-      else
-        epic
-      end
+        if is_map(changeset) and Map.has_key?(changeset, :valid) and
+             !changeset.valid? do
+          maybe_debug(epic, act, changeset, "Adding changeset to epic errors")
+          Epic.add_error(epic, act, changeset)
+        else
+          epic
+        end
     end)
   end
 
@@ -248,6 +248,7 @@ defmodule Bonfire.Ecto.Acts.Work do
 
       other ->
         error(other, "Not something Work can process at :#{key}")
+
         # was: `[]`, which dropped the entry and let the epic succeed without the write having happened
         [{key, {:unsupported, other}}]
     end
