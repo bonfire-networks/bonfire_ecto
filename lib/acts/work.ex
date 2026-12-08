@@ -13,6 +13,7 @@ defmodule Bonfire.Ecto.Acts.Work do
   alias Bonfire.Epics.Epic
 
   alias Ecto.Changeset
+  require Ecto.Query
   import Bonfire.Epics
   use Arrows
   import Untangle
@@ -108,6 +109,24 @@ defmodule Bonfire.Ecto.Acts.Work do
   defp run(epic, act, changesets, repo)
   defp run(epic, _, [], _), do: {:ok, epic}
 
+  # one `UPDATE ... RETURNING` query: the rows it changed are assigned under the key, and any other count than the expected one is an error, which rolls the whole epic back
+  defp run(epic, act, [{key, {:guarded_update, query, set, expected_count}} | changesets], repo) do
+    maybe_debug(epic, act, key, "Applying guarded update on #{repo} at")
+
+    # `update_all` only returns rows for a query that selects them (its `returning` option does not do it)
+    query = if query.select, do: query, else: Ecto.Query.select(query, [row], row)
+
+    case repo.update_all(query, [set: set]) do
+      {^expected_count, rows} ->
+        epic
+        |> Epic.assign(key, rows)
+        |> run(act, changesets, repo)
+
+      {count, _rows} ->
+        {:error, Epic.add_error(epic, act, {:unexpected_row_count, key, expected_count, count})}
+    end
+  end
+
   defp run(epic, act, [{key, changeset} | changesets], repo) do
     action = e(changeset, :action, nil)
 
@@ -184,7 +203,11 @@ defmodule Bonfire.Ecto.Acts.Work do
   end
 
   defp promote_changeset_errors(epic, act, changesets) do
-    Enum.reduce(changesets, epic, fn {_, changeset}, epic ->
+    Enum.reduce(changesets, epic, fn
+      {key, {:unsupported, other}}, epic ->
+        Epic.add_error(epic, act, {:unsupported_work, key, other})
+
+      {_, changeset}, epic ->
       if is_map(changeset) and Map.has_key?(changeset, :valid) and
            !changeset.valid? do
         maybe_debug(epic, act, changeset, "Adding changeset to epic errors")
@@ -219,9 +242,14 @@ defmodule Bonfire.Ecto.Acts.Work do
         maybe_debug(epic, act, "Skipping missing key :#{key}")
         []
 
+      {:guarded_update, %Ecto.Query{}, set, expected_count} = entry
+      when is_list(set) and is_integer(expected_count) ->
+        [{key, entry}]
+
       other ->
-        error(other, "Skipping, not a changeset :#{key}")
-        []
+        error(other, "Not something Work can process at :#{key}")
+        # was: `[]`, which dropped the entry and let the epic succeed without the write having happened
+        [{key, {:unsupported, other}}]
     end
   end
 end
